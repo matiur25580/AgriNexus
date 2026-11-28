@@ -11,7 +11,7 @@ import { Plot } from "../models/plot.model.js";
 import { canTransitionCropSeason } from "./crop-season.rules.js";
 
 export const cropSeasonRouter = Router();
-type CropSeasonRecord = { _id: unknown; startDate: Date; farmId: unknown; plotId: unknown };
+type CropSeasonRecord = { _id: unknown; startDate: Date; status: string; farmId: unknown; plotId: unknown };
 const objectId = /^[a-f\d]{24}$/i;
 const stages = ["land_preparation", "sowing", "transplanting", "germination", "vegetative", "flowering", "fruiting", "harvesting", "post_harvest"] as const;
 const createSchema = z.object({
