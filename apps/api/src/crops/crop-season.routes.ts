@@ -77,7 +77,7 @@ cropSeasonRouter.patch("/:seasonId", requirePermission("plots:write"), asyncRout
   if (!objectId.test(req.params.seasonId!)) throw new HttpError(400, "INVALID_SEASON_ID", "The season ID is invalid.");
   const parsed = updateSchema.safeParse(req.body);
   if (!parsed.success || Object.keys(parsed.data ?? {}).length === 0) throw new HttpError(400, "VALIDATION_ERROR", "Provide at least one valid season field to update.");
-  const existing = await CropSeason.findOne({ _id: req.params.seasonId, organizationId: req.organization!.id }).lean().exec() as unknown as Pick<CropSeasonRecord, "startDate"> | null;
+  const existing = await CropSeason.findOne({ _id: req.params.seasonId, organizationId: req.organization!.id }).lean().exec() as unknown as Pick<CropSeasonRecord, "startDate" | "status"> | null;
   if (!existing) throw new HttpError(404, "SEASON_NOT_FOUND", "Crop season not found.");
   if (parsed.data.status && parsed.data.status !== existing.status && !canTransitionCropSeason(existing.status, parsed.data.status)) throw new HttpError(409, "INVALID_CROP_SEASON_TRANSITION", `A crop season cannot move from ${existing.status} to ${parsed.data.status}.`);
   if (parsed.data.expectedHarvestDate && parsed.data.expectedHarvestDate <= existing.startDate) throw new HttpError(400, "INVALID_SEASON_DATES", "Expected harvest date must be after the season start date.");
