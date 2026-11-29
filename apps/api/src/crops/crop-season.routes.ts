@@ -8,9 +8,10 @@ import { CropSeason } from "../models/crop-season.model.js";
 import { CropStageEvent } from "../models/crop-stage-event.model.js";
 import { Farm } from "../models/farm.model.js";
 import { Plot } from "../models/plot.model.js";
+import { canTransitionCropSeason } from "./crop-season.rules.js";
 
 export const cropSeasonRouter = Router();
-type CropSeasonRecord = { _id: unknown; startDate: Date; farmId: unknown; plotId: unknown };
+type CropSeasonRecord = { _id: unknown; startDate: Date; status: string; farmId: unknown; plotId: unknown };
 const objectId = /^[a-f\d]{24}$/i;
 const stages = ["land_preparation", "sowing", "transplanting", "germination", "vegetative", "flowering", "fruiting", "harvesting", "post_harvest"] as const;
 const createSchema = z.object({
@@ -76,8 +77,9 @@ cropSeasonRouter.patch("/:seasonId", requirePermission("plots:write"), asyncRout
   if (!objectId.test(req.params.seasonId!)) throw new HttpError(400, "INVALID_SEASON_ID", "The season ID is invalid.");
   const parsed = updateSchema.safeParse(req.body);
   if (!parsed.success || Object.keys(parsed.data ?? {}).length === 0) throw new HttpError(400, "VALIDATION_ERROR", "Provide at least one valid season field to update.");
-  const existing = await CropSeason.findOne({ _id: req.params.seasonId, organizationId: req.organization!.id }).lean().exec() as unknown as Pick<CropSeasonRecord, "startDate"> | null;
+  const existing = await CropSeason.findOne({ _id: req.params.seasonId, organizationId: req.organization!.id }).lean().exec() as unknown as Pick<CropSeasonRecord, "startDate" | "status"> | null;
   if (!existing) throw new HttpError(404, "SEASON_NOT_FOUND", "Crop season not found.");
+  if (parsed.data.status && parsed.data.status !== existing.status && !canTransitionCropSeason(existing.status, parsed.data.status)) throw new HttpError(409, "INVALID_CROP_SEASON_TRANSITION", `A crop season cannot move from ${existing.status} to ${parsed.data.status}.`);
   if (parsed.data.expectedHarvestDate && parsed.data.expectedHarvestDate <= existing.startDate) throw new HttpError(400, "INVALID_SEASON_DATES", "Expected harvest date must be after the season start date.");
   const season = await CropSeason.findOneAndUpdate({ _id: req.params.seasonId, organizationId: req.organization!.id }, { $set: { ...parsed.data, updatedBy: req.auth!.userId } }, { new: true, runValidators: true }).lean().exec();
   res.json({ success: true, data: season });
